@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PHPC — The Digital Front Door for Hong Kong Private Healthcare</title>
+<meta name="description" content="PHPC is the digital front door connecting Hong Kong residents with private healthcare — just as HA Go does for the public system." />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter','Segoe UI',Arial,sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font-family: inherit; }
+  a { text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef } = React;
+
+// ── DESIGN TOKENS ──────────────────────────────────────────────────────────
+const T = {
+  navy:     "#0A1628",
+  navyMid:  "#112240",
+  teal:     "#0B7B7B",
+  tealBrt:  "#0EA5A5",
+  tealDim:  "#E4F4F4",
+  tealPale: "#F0FAFA",
+  slate:    "#3D5166",
+  slateLt:  "#6A8898",
+  mist:     "#F5F7F8",
+  white:    "#FFFFFF",
+  border:   "#D4E0E8",
+  ink:      "#141E2A",
+  red:      "#B32A2A",
+  redDim:   "#FEF3F3",
+  amber:    "#8F5000",
+  amberDim: "#FDF6ED",
+  green:    "#1A6B45",
+  greenDim: "#EBF5EE",
+  purple:   "#5A3A8A",
+  gold:     "#9A7B1F",
+};
+
+const ROLE_C = [T.teal, "#1A5F9A", T.purple, T.amber, T.green];
+const ASL_DESC = "a unified technology services partner (Development, Operations & Security) with decades of Hong Kong government healthcare IT experience, including contributions to major public health digital platforms such as HA Go.";
+
+// ── UTILS ──────────────────────────────────────────────────────────────────
+const useScrollY = () => {
+  const [y, setY] = useState(0);
+  useEffect(() => {
+    const h = () => setY(window.scrollY);
+    window.addEventListener("scroll", h, { passive: true });
+    return () => window.removeEventListener("scroll", h);
+  }, []);
+  return y;
+};
+
+const useFade = () => {
+  const ref = useRef(null);
+  const [vis, setVis] = useState(false);
+  useEffect(() => {
+    const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) setVis(true); }, { threshold: 0.08 });
+    if (ref.current) o.observe(ref.current);
+    return () => o.disconnect();
+  }, []);
+  return [ref, vis];
+};
+
+const Fade = ({ children, delay = 0, style = {} }) => {
+  const [ref, vis] = useFade();
+  return (
+    <div ref={ref} style={{
+      opacity: vis ? 1 : 0,
+      transform: vis ? "translateY(0)" : "translateY(18px)",
+      transition: `opacity 0.55s ease ${delay}s, transform 0.55s ease ${delay}s`,
+      ...style,
+    }}>{children}</div>
+  );
+};
+
+const scrollTo = id => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+
+const SrcLink = ({ href, label = "Source ↗" }) => (
+  <a href={href} target="_blank" rel="noopener noreferrer" style={{
+    display: "inline-flex", alignItems: "center", gap: 4,
+    fontSize: 11, fontWeight: 600, color: T.teal,
+    background: T.tealDim, border: `1px solid ${T.teal}30`,
+    borderRadius: 3, padding: "2px 8px", textDecoration: "none", marginTop: 6,
+  }}>{label}</a>
+);
+
+const Tag = ({ text, color = T.teal }) => (
+  <span style={{
+    display: "inline-block", fontSize: 9.5, fontWeight: 700,
+    color, background: color + "18", border: `1px solid ${color}30`,
+    borderRadius: 3, padding: "2px 7px", letterSpacing: "0.05em", textTransform: "uppercase",
+  }}>{text}</span>
+);
+
+// ── LOGO ───────────────────────────────────────────────────────────────────
+const Logo = ({ size = 1 }) => (
+  <div style={{ display: "flex", alignItems: "center", gap: 9 * size, cursor: "pointer" }}
+    onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+    <div style={{
+      width: 36 * size, height: 36 * size,
+      background: `linear-gradient(135deg,${T.teal},${T.tealBrt})`,
+      borderRadius: 8 * size, display: "flex", alignItems: "center", justifyContent: "center",
+      flexShrink: 0, boxShadow: `0 2px 14px ${T.teal}40`,
+    }}>
+      <svg width={20 * size} height={20 * size} viewBox="0 0 20 20" fill="none">
+        <path d="M10 2L3 6v5c0 4 3 7.5 7 8.5 4-1 7-4.5 7-8.5V6l-7-4z" fill="white" fillOpacity="0.15" stroke="white" strokeWidth="1.3" />
+        <path d="M6.5 10.5h7M10 7v7" stroke="white" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    </div>
+    <div>
+      <div style={{ fontWeight: 900, fontSize: 15 * size, color: T.white, letterSpacing: "-0.01em", lineHeight: 1.1 }}>PHPC</div>
+      <div style={{ fontWeight: 600, fontSize: 9 * size, color: T.teal, letterSpacing: "0.05em", lineHeight: 1, textTransform: "uppercase" }}>Digital Front Door</div>
+    </div>
+  </div>
+);
+
+// ── NAV ────────────────────────────────────────────────────────────────────
+const NAV_LINKS = [
+  { l: "The Ecosystem", id: "ecosystem" },
+  { l: "Why One Front Door", id: "analogy" },
+  { l: "For the CME", id: "cme" },
+  { l: "Security & Trust", id: "trust" },
+  { l: "Pilot Programme", id: "pilot" },
+];
+
+const Nav = () => {
+  const y = useScrollY();
+  const solid = y > 80;
+  return (
+    <nav style={{
+      position: "fixed", top: 0, left: 0, right: 0, zIndex: 100,
+      background: solid ? "rgba(10,22,40,0.92)" : "transparent",
+      backdropFilter: solid ? "blur(14px)" : "none",
+      borderBottom: solid ? "1px solid #ffffff10" : "none",
+      transition: "all 0.3s", padding: "0 28px",
+    }}>
+      <div style={{ maxWidth: 1160, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", height: 64 }}>
+        <Logo size={0.88} />
+        <div style={{ display: "flex", alignItems: "center", gap: 22, flexWrap: "wrap" }}>
+          {NAV_LINKS.map(n => (
+            <button key={n.id} onClick={() => scrollTo(n.id)} style={{
+              background: "none", border: "none", cursor: "pointer",
+              fontSize: 12, fontWeight: 600, color: "#ffffffbb",
+              padding: "3px 0", letterSpacing: "0.02em", transition: "color 0.2s",
+            }}
+              onMouseEnter={e => e.target.style.color = "#fff"}
+              onMouseLeave={e => e.target.style.color = "#ffffffbb"}
+            >{n.l}</button>
+          ))}
+          <button onClick={() => scrollTo("pilot")} style={{
+            background: T.teal, color: "#fff", border: "none", borderRadius: 6,
+            padding: "8px 16px", fontSize: 12, fontWeight: 700, cursor: "pointer",
+            boxShadow: `0 2px 12px ${T.teal}40`, transition: "background 0.2s",
+          }}
+            onMouseEnter={e => e.currentTarget.style.background = T.tealBrt}
+            onMouseLeave={e => e.currentTarget.style.background = T.teal}
+          >Become a Pilot Partner →</button>
+        </div>
+      </div>
+    </nav>
+  );
+};
+
+// ── HERO ───────────────────────────────────────────────────────────────────
+const Hero = () => (
+  <section style={{
+    background: `linear-gradient(155deg,${T.navy} 0%,${T.navyMid} 55%,#082828 100%)`,
+    minHeight: "100vh", display: "flex", flexDirection: "column",
+    justifyContent: "center", padding: "120px 32px 64px",
+    position: "relative", overflow: "hidden",
+  }}>
+    <div style={{
+      position: "absolute", inset: 0, opacity: 0.03,
+      backgroundImage: `linear-gradient(${T.tealBrt} 1px,transparent 1px),linear-gradient(90deg,${T.tealBrt} 1px,transparent 1px)`,
+      backgroundSize: "52px 52px", pointerEvents: "none",
+    }} />
+    <div style={{ position: "absolute", top: "12%", right: "5%", width: 480, height: 480, borderRadius: "50%", background: `radial-gradient(circle,${T.teal}15 0%,transparent 70%)`, pointerEvents: "none" }} />
+
+    <div style={{ maxWidth: 880, margin: "0 auto", position: "relative" }}>
+      <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: `${T.teal}22`, border: `1px solid ${T.teal}40`, borderRadius: 4, padding: "5px 14px", marginBottom: 26 }}>
+        <div style={{ width: 6, height: 6, borderRadius: "50%", background: T.tealBrt }} />
+        <span style={{ fontSize: 11, fontWeight: 700, color: T.tealBrt, letterSpacing: "0.09em", textTransform: "uppercase" }}>
+          Digital Infrastructure for Private Healthcare
+        </span>
+      </div>
+
+      <h1 style={{ fontSize: "clamp(28px,4vw,52px)", fontWeight: 900, color: T.white, lineHeight: 1.16, letterSpacing: "-0.025em", marginBottom: 22 }}>
+        Hong Kong has one digital front door for public healthcare.<br />
+        <span style={{ color: T.tealBrt }}>Private healthcare deserves one too.</span>
+      </h1>
+
+      <p style={{ fontSize: 16, color: "#A8C4D0", lineHeight: 1.9, maxWidth: 660, marginBottom: 30 }}>
+        HA Go gives every Hong Kong resident one account, one app, and one place to manage public healthcare. The private sector — 6,000+ clinics, hundreds of medical groups, dozens of clinic systems — has never had its equivalent. <strong style={{ color: "#fff" }}>PHPC is that digital front door for private healthcare.</strong>
+      </p>
+
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 54 }}>
+        <button onClick={() => scrollTo("ecosystem")} style={{
+          background: T.teal, color: "#fff", border: "none", borderRadius: 8,
+          padding: "14px 28px", fontSize: 15, fontWeight: 700, cursor: "pointer",
+          boxShadow: `0 4px 20px ${T.teal}50`, transition: "all 0.2s",
+        }}
+          onMouseEnter={e => e.currentTarget.style.background = T.tealBrt}
+          onMouseLeave={e => e.currentTarget.style.background = T.teal}
+        >See the Problem We Solve ↓</button>
+        <button onClick={() => scrollTo("pilot")} style={{
+          background: "transparent", color: T.white, border: "1px solid #ffffff40",
+          borderRadius: 8, padding: "14px 28px", fontSize: 15, fontWeight: 600, cursor: "pointer", transition: "all 0.2s",
+        }}
+          onMouseEnter={e => { e.currentTarget.style.background = "#ffffff10"; e.currentTarget.style.borderColor = "#ffffff70"; }}
+          onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.borderColor = "#ffffff40"; }}
+        >Join the Pilot Partner Programme →</button>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 18, borderTop: "1px solid #ffffff10", paddingTop: 30 }}>
+        <div>
+          <div style={{ fontSize: 10, fontWeight: 800, color: "#90B4C4", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>Public Healthcare</div>
+          <div style={{ fontSize: 18, fontWeight: 800, color: T.white, marginBottom: 4 }}>HA Go</div>
+          <div style={{ fontSize: 12, color: "#7A9AAA", lineHeight: 1.7 }}>One app. One account. Bookings, records, reminders — for every public hospital and clinic.</div>
+        </div>
+        <div style={{ fontSize: 22, color: T.tealBrt, fontWeight: 300 }}>≈</div>
+        <div>
+          <div style={{ fontSize: 10, fontWeight: 800, color: T.tealBrt, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>Private Healthcare</div>
+          <div style={{ fontSize: 18, fontWeight: 800, color: T.white, marginBottom: 4 }}>PHPC</div>
+          <div style={{ fontSize: 12, color: "#A0C8D4", lineHeight: 1.7 }}>One front door. Bookings, records, reminders — across every participating private clinic.</div>
+        </div>
+      </div>
+
+      <div style={{ marginTop: 24, display: "inline-flex", alignItems: "center", gap: 10, background: "#ffffff10", border: "1px solid #ffffff20", borderRadius: 6, padding: "8px 16px" }}>
+        <div style={{ width: 6, height: 6, borderRadius: "50%", background: T.tealBrt, flexShrink: 0 }} />
+        <span style={{ fontSize: 11, color: "#B0CCD8", lineHeight: 1.5 }}>
+          <span style={{ color: "#E0F0F8", fontWeight: 700 }}>Platform Operator:</span> {ASL_DESC}
+        </span>
+      </div>
+    </div>
+  </section>
+);
+
+// ── ECOSYSTEM / FRAGMENTATION ───────────────────────────────────────────────
+const Ecosystem = () => (
+  <section id="ecosystem" style={{ background: T.white, padding: "84px 32px" }}>
+    <div style={{ maxWidth: 1050, margin: "0 auto" }}>
+      <Fade>
+        <div style={{ textAlign: "center", marginBottom: 48 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: T.teal, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 10 }}>現實 · The Reality</div>
+          <h2 style={{ fontSize: 32, fontWeight: 900, color: T.ink, marginBottom: 14, letterSpacing: "-0.02em" }}>
+            The problem isn't a lack of technology.<br />It's the lack of one front door.
+          </h2>
+          <p style={{ fontSize: 15, color: T.slate, maxWidth: 620, margin: "0 auto", lineHeight: 1.85 }}>
+            Private healthcare in Hong Kong is not under-digitised — it's over-fragmented. Every clinic has solved its own piece. No one has solved the patient's experience of moving between them.
+          </p>
+        </div>
+      </Fade>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, marginBottom: 40 }}>
+        <Fade>
+          <div style={{ background: T.mist, borderRadius: 12, border: `1px solid ${T.border}`, padding: "26px 28px", height: "100%" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: "#1A5F9A", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 14 }}>Public Sector — Solved</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {["One government-backed app", "One patient identity across the system", "Bookings, records, reminders unified", "Every public hospital, every public clinic"].map((t, i) => (
+                <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                  <span style={{ color: "#1A5F9A", fontWeight: 900 }}>✓</span>
+                  <span style={{ fontSize: 14, color: T.slate, lineHeight: 1.6 }}>{t}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Fade>
+        <Fade delay={0.08}>
+          <div style={{ background: T.amberDim, borderRadius: 12, border: `1px solid ${T.amber}30`, padding: "26px 28px", height: "100%" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: T.amber, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 14 }}>Private Sector — Unsolved</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {["6,000+ clinics, dozens of separate CMS vendors", "Some clinics: a clinic-branded app. Some: WhatsApp only. Some: phone only.", "Patients adapt to every clinic, every time", "No shared identity, no shared experience"].map((t, i) => (
+                <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                  <span style={{ color: T.amber, fontWeight: 900 }}>✕</span>
+                  <span style={{ fontSize: 14, color: "#6B4A1A", lineHeight: 1.6 }}>{t}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Fade>
+      </div>
+
+      <Fade delay={0.15}>
+        <div style={{ background: T.navy, borderRadius: 12, padding: "30px 36px", textAlign: "center" }}>
+          <p style={{ fontSize: 19, fontWeight: 700, color: T.white, lineHeight: 1.6, margin: 0 }}>
+            Every clinic has its own digital front door.<br />
+            <span style={{ color: T.tealBrt }}>Patients need one.</span>
+          </p>
+        </div>
+      </Fade>
+    </div>
+  </section>
+);
+
+// ── ANALOGY ──────────────────────────────────────────────────────────────
+const Analogy = () => (
+  <section id="analogy" style={{ background: T.mist, padding: "84px 32px" }}>
+    <div style={{ maxWidth: 1050, margin: "0 auto" }}>
+      <Fade>
+        <div style={{ textAlign: "center", marginBottom: 44 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: T.teal, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 10 }}>類比 · The Distinction</div>
+          <h2 style={{ fontSize: 30, fontWeight: 900, color: T.ink, marginBottom: 14, letterSpacing: "-0.02em" }}>CMS vendors optimise clinics. PHPC optimises patients.</h2>
+          <p style={{ fontSize: 15, color: T.slate, maxWidth: 640, margin: "0 auto", lineHeight: 1.85 }}>
+            That distinction is the whole point — and it's not a new idea. Hong Kong has already solved this exact problem once before, in a different industry.
+          </p>
+        </div>
+      </Fade>
+
+      <Fade delay={0.05}>
+        <div style={{ background: T.white, border: `1px solid ${T.border}`, borderRadius: 12, padding: "30px 32px", marginBottom: 28 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32, alignItems: "center" }}>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 800, color: "#1A5F9A", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 12 }}>Banking already solved this</div>
+              <p style={{ fontSize: 14, color: T.slate, lineHeight: 1.85, marginBottom: 14 }}>
+                Bank A has an app. Bank B has an app. Bank C has an app. Every bank optimised its own customer experience — and that was never enough on its own.
+              </p>
+              <p style={{ fontSize: 14, color: T.slate, lineHeight: 1.85 }}>
+                What actually unified the experience for Hong Kong residents was the layer that sat <em>across</em> every bank: <strong style={{ color: T.ink }}>FPS</strong> and <strong style={{ color: T.ink }}>Octopus</strong>. Neither replaced any bank's app. Both made the whole system usable as one.
+              </p>
+            </div>
+            <div style={{ background: T.mist, borderRadius: 10, padding: "20px 22px", border: `1px solid ${T.border}` }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: T.slateLt, marginBottom: 10, textAlign: "center" }}>Clinic A app  +  Clinic B app  +  Clinic C app  +  ... Clinic N app</div>
+              <div style={{ textAlign: "center", fontSize: 20, color: T.red, margin: "8px 0" }}>≠</div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: T.teal, textAlign: "center" }}>One Patient Front Door</div>
+            </div>
+          </div>
+        </div>
+      </Fade>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+        <Fade delay={0.1}>
+          <div style={{ background: T.white, borderRadius: 10, border: `1px solid ${T.border}`, borderTop: `4px solid ${T.slateLt}`, padding: "22px 24px", height: "100%" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: T.slateLt, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>What CMS Vendors Do — and Do Well</div>
+            <p style={{ fontSize: 13.5, color: T.slate, lineHeight: 1.85, margin: 0 }}>
+              Clinic management systems run the clinic: scheduling, billing, clinical records, inventory. Some now add a patient-facing app — a genuinely useful, clinic-specific tool. PHPC is not a replacement for any of this, and does not compete with it.
+            </p>
+          </div>
+        </Fade>
+        <Fade delay={0.16}>
+          <div style={{ background: T.navy, borderRadius: 10, padding: "22px 24px", height: "100%" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: T.tealBrt, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>What PHPC Does — Across All of Them</div>
+            <p style={{ fontSize: 13.5, color: "#C0D8E4", lineHeight: 1.85, margin: 0 }}>
+              PHPC sits above individual clinic systems as a shared access layer for the patient — one identity, one place to manage every participating clinic relationship, regardless of which CMS each clinic runs underneath.
+            </p>
+          </div>
+        </Fade>
+      </div>
+    </div>
+  </section>
+);
+
+// ── OUTCOMES ─────────────────────────────────────────────────────────────
+const Outcomes = () => {
+  const items = [
+    { icon: "💚", color: T.teal, title: "Stronger patient loyalty", body: "Patients who can self-serve — booking, records, reminders — without friction are more likely to stay with a clinic rather than drift toward whichever competitor is easiest to reach." },
+    { icon: "📈", color: "#1A5F9A", title: "Lower administrative cost", body: "Routine booking calls, reminder calls, and document handovers move off the front desk and onto the portal — without adding headcount." },
+    { icon: "🛡️", color: T.amber, title: "Reduced regulatory and reputational exposure", body: "Structured, logged, encrypted patient interactions reduce the legal and reputational risk created by informal channels — and give the CME something demonstrable during DH inspections." },
+    { icon: "🔗", color: T.purple, title: "Readiness for what's next", body: "The 2025 Policy Address, the eHRSS Amendment Ordinance, and GBA data standardisation are all moving in one direction. A portal-connected clinic is already positioned for it." },
+    { icon: "🏆", color: T.green, title: "A more competitive private sector", body: "Today, public healthcare patients get a unified digital experience patients are paying private healthcare for and not receiving. Closing that gap is a competitive advantage for every participating clinic." },
+  ];
+  return (
+    <section id="outcomes" style={{ background: T.white, padding: "84px 32px" }}>
+      <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+        <Fade>
+          <div style={{ textAlign: "center", marginBottom: 44 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: T.teal, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 10 }}>成效 · Why It Matters</div>
+            <h2 style={{ fontSize: 30, fontWeight: 900, color: T.ink, marginBottom: 14, letterSpacing: "-0.02em" }}>Outcomes, not features</h2>
+            <p style={{ fontSize: 15, color: T.slate, maxWidth: 600, margin: "0 auto", lineHeight: 1.85 }}>
+              Encryption, audit logs, and interoperability are how PHPC works. This is what they deliver.
+            </p>
+          </div>
+        </Fade>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px,1fr))", gap: 14 }}>
+          {items.map((o, i) => (
+            <Fade key={i} delay={i * 0.07}>
+              <div style={{ background: T.mist, borderRadius: 10, border: `1px solid ${T.border}`, borderTop: `4px solid ${o.color}`, padding: "20px 16px", height: "100%" }}>
+                <div style={{ fontSize: 24, marginBottom: 10 }}>{o.icon}</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: T.ink, marginBottom: 8, lineHeight: 1.3 }}>{o.title}</div>
+                <p style={{ fontSize: 12.5, color: T.slate, lineHeight: 1.7, margin: 0 }}>{o.body}</p>
+              </div>
+            </Fade>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+// ── CME ──────────────────────────────────────────────────────────────────
+const CME = () => (
+  <section id="cme" style={{ background: T.navy, padding: "84px 32px" }}>
+    <div style={{ maxWidth: 1050, margin: "0 auto" }}>
+      <Fade>
+        <div style={{ textAlign: "center", marginBottom: 44 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: T.tealBrt, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 10 }}>醫務主管 · For the CME</div>
+          <h2 style={{ fontSize: 30, fontWeight: 900, color: T.white, marginBottom: 14, letterSpacing: "-0.02em" }}>Built around a responsibility the ordinance already gave you</h2>
+          <p style={{ fontSize: 15, color: "#A0C0D0", maxWidth: 660, margin: "0 auto", lineHeight: 1.9 }}>
+            Under Cap. 633, every licensed clinic must appoint a Chief Medical Executive, responsible for the facility's day-to-day administration — including, in practice, how patient data and communications are handled. PHPC doesn't ask the CME to take on something new. It gives structure to something already on the job description.
+          </p>
+        </div>
+      </Fade>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 28, marginBottom: 32 }}>
+        <Fade delay={0.06}>
+          <div style={{ background: "#0F2035", borderRadius: 12, border: "1px solid #ffffff10", padding: "26px 28px" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: "#FF9999", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 14 }}>Without structure</div>
+            {["Patient data moves through WhatsApp, WeChat, phone calls — no log, no audit trail", "\"Our staff are careful\" is a verbal assurance, not documented evidence", "Compliance posture is reconstructed after the fact, under inspection pressure", "Risk sits with whichever staff member happened to be at the front desk"].map((t, i) => (
+              <div key={i} style={{ display: "flex", gap: 10, marginBottom: 12, alignItems: "flex-start" }}>
+                <span style={{ color: "#D87070", fontWeight: 900, flexShrink: 0 }}>✕</span>
+                <span style={{ fontSize: 13.5, color: "#C0D0DA", lineHeight: 1.7 }}>{t}</span>
+              </div>
+            ))}
+          </div>
+        </Fade>
+        <Fade delay={0.12}>
+          <div style={{ background: `linear-gradient(135deg,${T.teal}30,${T.tealBrt}15)`, borderRadius: 12, border: `1px solid ${T.teal}50`, padding: "26px 28px" }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: T.tealBrt, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 14 }}>With PHPC</div>
+            {["Patient data flows through an encrypted channel directly to the clinic's secure folder — every access logged", "A documented system the CME can point to during a DH on-site inspection", "Compliance posture is continuous and demonstrable, not reconstructed", "Risk is structurally reduced, not dependent on individual staff diligence"].map((t, i) => (
+              <div key={i} style={{ display: "flex", gap: 10, marginBottom: 12, alignItems: "flex-start" }}>
+                <span style={{ color: T.tealBrt, fontWeight: 900, flexShrink: 0 }}>✓</span>
+                <span style={{ fontSize: 13.5, color: "#E0F0F4", lineHeight: 1.7 }}>{t}</span>
+              </div>
+            ))}
+          </div>
+        </Fade>
+      </div>
+
+      <Fade delay={0.2}>
+        <div style={{ textAlign: "center" }}>
+          <SrcLink href="https://www.orphf.gov.hk/en/regulatory_regime/new_licensing_scheme_faq" label="Source: ORPHF — New Licensing Scheme FAQ (CME responsibilities) ↗" />
+        </div>
+      </Fade>
+    </div>
+  </section>
+);
+
+// ── TRUST ────────────────────────────────────────────────────────────────
+const Trust = () => (
+  <section id="trust" style={{ background: T.mist, padding: "84px 32px" }}>
+    <div style={{ maxWidth: 1050, margin: "0 auto" }}>
+      <Fade>
+        <div style={{ textAlign: "center", marginBottom: 40 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: T.teal, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 10 }}>實證 · The Evidence</div>
+          <h2 style={{ fontSize: 30, fontWeight: 900, color: T.ink, marginBottom: 14, letterSpacing: "-0.02em" }}>The risk this replaces is not theoretical</h2>
+          <p style={{ fontSize: 15, color: T.slate, maxWidth: 640, margin: "0 auto", lineHeight: 1.85 }}>
+            Hong Kong has already seen what happens without a structured digital layer — in both the private and public sectors.
+          </p>
+        </div>
+      </Fade>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 28 }}>
+        <Fade delay={0.05}>
+          <div style={{ background: T.white, border: `1px solid ${T.border}`, borderLeft: `4px solid ${T.amber}`, borderRadius: 10, padding: "20px 22px" }}>
+            <Tag text="Private Sector · May 2023" color={T.amber} />
+            <div style={{ fontSize: 24, fontWeight: 900, color: T.amber, marginTop: 10, marginBottom: 6 }}>100,000 patients</div>
+            <p style={{ fontSize: 13, color: T.slate, lineHeight: 1.75, margin: "0 0 8px" }}>
+              Personal data and medical history were compromised at a leading private healthcare group following a vulnerability in their clinic management system.
+            </p>
+            <SrcLink href="https://www.scmp.com/news/hong-kong/health-environment/article/3219827/personal-data-medical-history-100000-patients-may-have-been-leaked-cyberattack-hong-kong-healthcare" label="Source: SCMP ↗" />
+          </div>
+        </Fade>
+        <Fade delay={0.1}>
+          <div style={{ background: T.white, border: `1px solid ${T.border}`, borderLeft: `4px solid ${T.red}`, borderRadius: 10, padding: "20px 22px" }}>
+            <Tag text="Public Sector · April 2026" color={T.red} />
+            <div style={{ fontSize: 24, fontWeight: 900, color: T.red, marginTop: 10, marginBottom: 6 }}>56,000 records</div>
+            <p style={{ fontSize: 13, color: T.slate, lineHeight: 1.75, margin: "0 0 8px" }}>
+              Patient records were leaked from HA's Kowloon East Cluster after a contractor with authorised access downloaded data in violation of contract.
+            </p>
+            <SrcLink href="https://www.info.gov.hk/gia/general/202604/04/P2026040400462.htm" label="Source: HK Gov / HA ↗" />
+          </div>
+        </Fade>
+      </div>
+
+      <Fade delay={0.15}>
+        <p style={{ fontSize: 13.5, color: T.slate, textAlign: "center", maxWidth: 700, margin: "0 auto 36px", lineHeight: 1.85, fontStyle: "italic" }}>
+          Two sectors. Two failure modes — external attack, insider misuse. Structured, encrypted, auditable infrastructure is what stands between informal handling and incidents like these.
+        </p>
+      </Fade>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px,1fr))", gap: 14, marginBottom: 28 }}>
+        {[
+          { t: "PDPO Aligned", cn: "符合《個人資料（私隱）條例》", d: "Architecture designed around DPP3, DPP4, and DPP6 data-handling principles." },
+          { t: "Cap. 633 Ready", cn: "符合《私營醫療機構條例》", d: "Documented, auditable controls a CME can present during DH inspection." },
+          { t: "Encrypted by Design", cn: "端對端加密", d: "Patient Personal Data routed through an encrypted channel — not staff devices." },
+          { t: "Zero Business Data Collected", cn: "不收集診所商業數據", d: "PHPC sees what patients access. It does not see clinic commercial data." },
+        ].map((c, i) => (
+          <Fade key={i} delay={i * 0.06}>
+            <div style={{ background: T.white, borderRadius: 8, border: `1px solid ${T.border}`, borderTop: `3px solid ${T.teal}`, padding: "16px 16px" }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: T.ink, marginBottom: 2 }}>{c.t}</div>
+              <div style={{ fontSize: 11, fontWeight: 600, color: T.teal, marginBottom: 8 }}>{c.cn}</div>
+              <p style={{ fontSize: 12, color: T.slate, lineHeight: 1.6, margin: 0 }}>{c.d}</p>
+            </div>
+          </Fade>
+        ))}
+      </div>
+
+      <Fade delay={0.2}>
+        <div style={{ background: T.navy, borderRadius: 10, padding: "22px 26px", display: "flex", gap: 16, alignItems: "flex-start" }}>
+          <span style={{ fontSize: 22, flexShrink: 0 }}>🔒</span>
+          <p style={{ fontSize: 14, color: "#C0D8E4", margin: 0, lineHeight: 1.85 }}>
+            <strong style={{ color: "#fff" }}>Your patients. Your data. Your business. Always under your control.</strong> PHPC is a patient access layer that sits above your existing clinic management system — it does not replace it, and it does not collect or analyse your commercial data. Business intelligence stays entirely within the clinic's own system, owned and controlled by the clinic.
+          </p>
+        </div>
+      </Fade>
+    </div>
+  </section>
+);
+
+// ── WHO IT'S FOR ─────────────────────────────────────────────────────────
+const WHO = [
+  { role: "Business Owner / Doctor", cn: "診所東主 · 醫生", icon: "👨‍⚕️", gets: ["A unified digital presence without building it clinic by clinic", "Stronger patient retention through a frictionless self-service experience", "An auditable system demonstrable to DH and PCPD on demand", "A branded channel reaching registered patients directly"] },
+  { role: "CME", cn: "醫務主管", icon: "⚕️", gets: ["A structured answer to the Cap. 633 administrative responsibility", "Documented, logged patient interactions — not verbal assurances", "PDPO-aligned data architecture, ahead of tightening breach-notification rules", "A system, not a policy memo, to present at inspection"] },
+  { role: "Clinic Manager", cn: "診所經理", icon: "📋", gets: ["Fewer phone-based bookings and reminder calls for the front desk", "Multi-clinic patient records unified under one access point", "Routine enquiries absorbed by the portal, not the reception line", "Frontline staff time redirected toward in-clinic care"] },
+  { role: "Frontline Team", cn: "前線員工", icon: "🧑‍💻", gets: ["Less informal handling of personal data you were never trained to secure", "Repetitive admin work shifted off your desk", "More time with the patients physically in front of you", "Personal risk exposure reduced alongside the clinic's"] },
+  { role: "Patient", cn: "病人", icon: "🧑", gets: ["One front door across every participating private clinic — not a different app for each", "Records, results, and documents accessible anytime, on your phone", "A secure channel for personal data — no more WhatsApp uncertainty", "Booking, rescheduling, and cancelling without waiting on hold"] },
+];
+
+const WhoSection = () => {
+  const [sel, setSel] = useState(0);
+  const w = WHO[sel]; const c = ROLE_C[sel];
+  return (
+    <section id="who" style={{ background: T.white, padding: "84px 32px" }}>
+      <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+        <Fade>
+          <div style={{ textAlign: "center", marginBottom: 40 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: T.teal, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 10 }}>適用對象 · Who It Serves</div>
+            <h2 style={{ fontSize: 30, fontWeight: 900, color: T.ink, marginBottom: 12, letterSpacing: "-0.02em" }}>One front door. Value for every role.</h2>
+          </div>
+        </Fade>
+        <div style={{ display: "flex", gap: 8, marginBottom: 24, flexWrap: "wrap", justifyContent: "center" }}>
+          {WHO.map((item, i) => (
+            <button key={i} onClick={() => setSel(i)} style={{
+              padding: "10px 18px", borderRadius: 7, cursor: "pointer",
+              border: `2px solid ${sel === i ? ROLE_C[i] : T.border}`,
+              background: sel === i ? ROLE_C[i] : T.white,
+              color: sel === i ? "#fff" : T.slate,
+              fontSize: 13, fontWeight: 700, transition: "all 0.2s",
+            }}>{item.icon} {item.role}</button>
+          ))}
+        </div>
+        <Fade>
+          <div style={{
+            background: T.mist, borderRadius: 12, border: `1px solid ${T.border}`,
+            borderLeft: `6px solid ${c}`, padding: "30px 34px",
+            display: "grid", gridTemplateColumns: "1fr 1fr", gap: 32,
+          }}>
+            <div>
+              <div style={{ fontSize: 36, marginBottom: 12 }}>{w.icon}</div>
+              <div style={{ fontSize: 24, fontWeight: 900, color: T.ink, marginBottom: 4 }}>{w.role}</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: c }}>{w.cn}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 800, color: c, textTransform: "uppercase", letterSpacing: "0.09em", marginBottom: 16 }}>What they gain</div>
+              {w.gets.map((g, i) => (
+                <div key={i} style={{ display: "flex", gap: 12, marginBottom: 14, alignItems: "flex-start" }}>
+                  <div style={{ width: 22, height: 22, borderRadius: "50%", background: c + "18", border: `1px solid ${c}30`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginTop: 1 }}>
+                    <div style={{ width: 7, height: 7, borderRadius: "50%", background: c }} />
+                  </div>
+                  <span style={{ fontSize: 14, color: T.slate, lineHeight: 1.7 }}>{g}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Fade>
+      </div>
+    </section>
+  );
+};
+
+// ── VISION ───────────────────────────────────────────────────────────────
+const Vision = () => (
+  <section id="vision" style={{ background: `linear-gradient(155deg,${T.navy} 0%,#082828 100%)`, padding: "84px 32px" }}>
+    <div style={{ maxWidth: 880, margin: "0 auto", textAlign: "center" }}>
+      <Fade>
+        <div style={{ fontSize: 11, fontWeight: 800, color: T.tealBrt, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 14 }}>願景 · The Vision</div>
+        <h2 style={{ fontSize: 28, fontWeight: 900, color: T.white, marginBottom: 28, lineHeight: 1.4 }}>
+          Imagine if every Hong Kong resident could use one identity to access every participating private clinic — book appointments, manage family members, view records, receive AI-supported guidance, and connect to insurers and future government initiatives.
+        </h2>
+        <p style={{ fontSize: 16, color: "#A0C8D4", lineHeight: 1.9, marginBottom: 6 }}>That isn't a feature roadmap.</p>
+        <p style={{ fontSize: 19, fontWeight: 700, color: T.tealBrt, marginBottom: 36 }}>It's digital infrastructure Hong Kong's private healthcare sector has never had.</p>
+        <div style={{ background: "#ffffff08", border: "1px solid #ffffff14", borderRadius: 10, padding: "22px 26px", textAlign: "left" }}>
+          <p style={{ fontSize: 14, color: "#C0D8E4", lineHeight: 1.9, margin: 0 }}>
+            PHPC is not built to compete with clinic management systems, and not built to compete with HA Go. It complements both — extending the unified digital experience Hong Kong residents already expect from public healthcare into the private sector, without asking any clinic to replace the system it already runs.
+          </p>
+        </div>
+      </Fade>
+    </div>
+  </section>
+);
+
+// ── PILOT ────────────────────────────────────────────────────────────────
+const Pilot = () => (
+  <section id="pilot" style={{ background: T.white, padding: "84px 32px" }}>
+    <div style={{ maxWidth: 1050, margin: "0 auto" }}>
+      <Fade>
+        <div style={{ textAlign: "center", marginBottom: 44 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: T.teal, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 10 }}>試點夥伴計劃 · Pilot Partner Programme</div>
+          <h2 style={{ fontSize: 30, fontWeight: 900, color: T.ink, marginBottom: 12, letterSpacing: "-0.02em" }}>Be among the first clinics through the front door</h2>
+          <p style={{ fontSize: 15, color: T.slate, maxWidth: 600, margin: "0 auto", lineHeight: 1.85 }}>
+            Join the Pilot Partner Programme and help shape how Hong Kong's private healthcare sector gets its own digital front door.
+          </p>
+        </div>
+      </Fade>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginBottom: 32 }}>
+        {[
+          { title: "What the clinic contributes", color: T.teal, items: ["One designated frontline contact for workflow mapping", "Access for requirements scoping without disrupting daily operations", "Participation in structured feedback during the build phase", "Soft launch at one designated branch by agreed date"] },
+          { title: "What the clinic receives", color: T.amber, items: ["A front door tailored to your specialty and clinical workflow", "Seamless integration with your existing clinic management system", "No custom development cost during the pilot phase", "Dedicated implementation and training support"] },
+        ].map((col, i) => (
+          <Fade key={i} delay={i * 0.1}>
+            <div style={{ background: T.mist, borderRadius: 10, padding: "22px 24px", border: `1px solid ${T.border}`, borderTop: `4px solid ${col.color}` }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: col.color, marginBottom: 16, textTransform: "uppercase", letterSpacing: "0.08em" }}>{col.title}</div>
+              {col.items.map((it, j) => (
+                <div key={j} style={{ display: "flex", gap: 10, marginBottom: 12, alignItems: "flex-start" }}>
+                  <span style={{ color: col.color, fontWeight: 900, fontSize: 16, lineHeight: 1, flexShrink: 0 }}>→</span>
+                  <span style={{ fontSize: 14, color: T.slate, lineHeight: 1.7 }}>{it}</span>
+                </div>
+              ))}
+            </div>
+          </Fade>
+        ))}
+      </div>
+
+      <Fade delay={0.2}>
+        <div style={{ background: T.navy, borderRadius: 12, padding: "30px 34px", textAlign: "center" }}>
+          <h3 style={{ fontSize: 22, fontWeight: 800, color: T.white, marginBottom: 10 }}>Ready to talk? We'll come to you.</h3>
+          <p style={{ fontSize: 14, color: "#A8C4D0", marginBottom: 28, lineHeight: 1.85 }}>
+            A 1-hour introduction at your clinic, at your convenience. No commitment required to learn more.
+          </p>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 32, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+              <div style={{ width: 110, height: 110, border: `2px dashed ${T.teal}`, borderRadius: 10, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "#0A1E30", gap: 6 }}>
+                <span style={{ fontSize: 30 }}>📱</span>
+                <span style={{ fontSize: 8, color: "#90B4C4", textAlign: "center", lineHeight: 1.4 }}>QR Code<br />Coming Soon</span>
+              </div>
+              <span style={{ fontSize: 11, color: "#90B4C4" }}>Scan to enquire</span>
+            </div>
+            <div style={{ color: "#5A7888", fontSize: 18, fontWeight: 300 }}>or</div>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+              <a href="mailto:IrisPhpc@gmail.com?subject=PHPC — Pilot Partner Enquiry" style={{
+                display: "inline-flex", alignItems: "center", gap: 10,
+                background: T.teal, color: "#fff", borderRadius: 8, padding: "14px 28px",
+                fontSize: 15, fontWeight: 700, textDecoration: "none",
+                boxShadow: `0 4px 20px ${T.teal}50`, transition: "background 0.2s",
+              }}
+                onMouseEnter={e => e.currentTarget.style.background = T.tealBrt}
+                onMouseLeave={e => e.currentTarget.style.background = T.teal}
+              ><span>✉</span> Express Interest</a>
+              <span style={{ fontSize: 11, color: "#5A7888" }}>Opens your email application</span>
+            </div>
+          </div>
+        </div>
+      </Fade>
+    </div>
+  </section>
+);
+
+// ── FOOTER ───────────────────────────────────────────────────────────────
+const Footer = () => (
+  <footer style={{ background: T.navy, padding: "44px 32px 24px", borderTop: "1px solid #ffffff08" }}>
+    <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 32, marginBottom: 36, flexWrap: "wrap" }}>
+        <div>
+          <Logo size={1} />
+          <p style={{ fontSize: 13, color: "#3A5060", marginTop: 12, maxWidth: 320, lineHeight: 1.8 }}>
+            The trusted digital front door connecting Hong Kong residents with private healthcare — just as HA Go does for the public system.<br />
+            <span style={{ fontSize: 11, color: "#1E2E38" }}>安全連接病人與私家醫生的健康平台</span>
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: 44, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 700, color: T.tealBrt, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 14 }}>Navigation</div>
+            {["The Ecosystem", "Why One Front Door", "For the CME", "Security & Trust", "Pilot Partner Programme"].map(l => (
+              <div key={l} style={{ fontSize: 13, color: "#3A5060", marginBottom: 9 }}>{l}</div>
+            ))}
+          </div>
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 700, color: T.tealBrt, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 14 }}>References & Compliance</div>
+            {[
+              { l: "ORPHF — Clinic Licensing & CME FAQ", h: "https://www.orphf.gov.hk/en/regulatory_regime/new_licensing_scheme_faq" },
+              { l: "PDPO — Privacy Commissioner", h: "https://www.pcpd.org.hk/" },
+              { l: "eHRSS Amendment Ordinance 2025", h: "https://www.ehealth.gov.hk/" },
+            ].map(r => (
+              <a key={r.l} href={r.h} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: T.tealBrt, display: "block", marginBottom: 8, textDecoration: "none" }}>{r.l} ↗</a>
+            ))}
+          </div>
+          <div>
+            <div style={{ fontSize: 10, fontWeight: 700, color: T.tealBrt, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 14 }}>Pilot Enquiries</div>
+            <div style={{ fontSize: 13, color: "#5A7080", marginBottom: 16 }}>Pilot Partner Programme</div>
+            <div style={{ width: 110, height: 110, border: "2px dashed #1A3040", borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "#040A10", gap: 6 }}>
+              <span style={{ fontSize: 28 }}>📱</span>
+              <span style={{ fontSize: 8, color: "#2A4050", textAlign: "center", lineHeight: 1.5 }}>QR Code<br />Coming Soon</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style={{ borderTop: "1px solid #ffffff07", paddingTop: 16 }}>
+        <p style={{ fontSize: 10, color: "#1E3040", lineHeight: 1.75, marginBottom: 8 }}>
+          This website is for professional reference only and is intended for licensed healthcare practitioners and clinic management in Hong Kong. All regulatory references are based on publicly available Hong Kong legislation and government publications. PHPC is in development — features and timelines are subject to change.
+        </p>
+        <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+          <div style={{ fontSize: 10, color: "#1A2A38" }}>© PHPC Programme 2025 · Confidential · Not for redistribution</div>
+          <div style={{ fontSize: 10, color: "#1A2A38" }}>Governed by the laws of the Hong Kong Special Administrative Region</div>
+        </div>
+      </div>
+    </div>
+  </footer>
+);
+
+// ── APP ──────────────────────────────────────────────────────────────────
+function App() {
+  return (
+    <div style={{ fontFamily: "'Inter','Segoe UI',sans-serif", background: T.white, minHeight: "100vh" }}>
+      <Nav />
+      <Hero />
+      <Ecosystem />
+      <Analogy />
+      <Outcomes />
+      <CME />
+      <Trust />
+      <WhoSection />
+      <Vision />
+      <Pilot />
+      <Footer />
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+</script>
+</body>
+</html>
